@@ -285,7 +285,14 @@ namespace RT64 {
 
         // Create the swap chain with the buffer count specified from the configuration.
         const uint32_t bufferCount = (userConfig.displayBuffering == UserConfiguration::DisplayBuffering::Triple) ? 3 : 2;
-        swapChain = presentGraphicsWorker->commandQueue->createSwapChain(appWindow->windowHandle, bufferCount, RenderFormat::B8G8R8A8_UNORM);
+        #if defined(__ANDROID__)
+        // Android surfaces expose R8G8B8A8_UNORM, not B8G8R8A8_UNORM. The final present is a
+        // shader composite, so the swap chain format is transparent to it.
+        const RenderFormat swapChainFormat = RenderFormat::R8G8B8A8_UNORM;
+#else
+        const RenderFormat swapChainFormat = RenderFormat::B8G8R8A8_UNORM;
+#endif
+        swapChain = presentGraphicsWorker->commandQueue->createSwapChain(appWindow->windowHandle, bufferCount, swapChainFormat);
 
         // Before configuring multisampling, make sure the device actually supports it for the formats we'll use. If it doesn't, turn off antialiasing in the configuration.
         const RenderSampleCounts colorSampleCounts = device->getSampleCountsSupported(RenderTarget::colorBufferFormat(usesHDR));
