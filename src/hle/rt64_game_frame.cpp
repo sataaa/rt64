@@ -4,6 +4,8 @@
 
 #include "common/rt64_math.h"
 
+#include <cstdlib>
+
 #include "rt64_game_frame.h"
 #include "rt64_workload_queue.h"
 
@@ -247,7 +249,41 @@ namespace RT64 {
         prevScreenPos = (fabs(prevScreenPos.w) < 1e-6f) ? prevScreenPos : prevScreenPos / prevScreenPos.w;
         curScreenPos = (fabs(curScreenPos.w) < 1e-6f) ? curScreenPos : curScreenPos / curScreenPos.w;
         matchResult.screenSpaceDifference = hlslpp::length(curScreenPos.xyz - prevScreenPos.xyz);
-        
+        const float screenJump = float(hlslpp::length(curScreenPos.xy - prevScreenPos.xy));
+
+        // PSR: don't blend between transforms that differ too much in one game frame.
+        // Stadium's move animations stretch and fling parts of a Pokemon's model; an
+        // in-between frame of such a jump (or of a part paired with the wrong partner)
+        // tears the model apart. Rejecting the pair draws that part where it really
+        // is (30 fps for that moment). Limits: PSR_INTERP_MAX_SCREEN (normalised
+        // screen units, the screen is 2 wide; default 0.5), PSR_INTERP_MAX_SCALE
+        // (scale ratio per axis, default 2), and rotations past 90 degrees.
+        static const float s_maxScreen = []() {
+            const char *v = std::getenv("PSR_INTERP_MAX_SCREEN");
+            return (v != nullptr) ? float(std::atof(v)) : 0.5f;
+        }();
+        static const float s_maxScale = []() {
+            const char *v = std::getenv("PSR_INTERP_MAX_SCALE");
+            return (v != nullptr) ? float(std::atof(v)) : 2.0f;
+        }();
+        if ((s_maxScreen > 0.0f) && (screenJump > s_maxScreen)) {
+            return matchResult;
+        }
+        if (s_maxScale > 1.0f) {
+            for (int axis = 0; axis < 3; axis++) {
+                const float prevLen = float(hlslpp::length(prevTransform[axis].xyz));
+                const float curLen = float(hlslpp::length(curTransform[axis].xyz));
+                if ((prevLen > 1e-6f) && (curLen > 1e-6f) && ((curLen > prevLen * s_maxScale) || (prevLen > curLen * s_maxScale))) {
+                    return matchResult;
+                }
+            }
+        }
+        for (int axis = 0; axis < 3; axis++) {
+            if (float(hlslpp::dot(hlslpp::normalize(curTransform[axis].xyz), hlslpp::normalize(prevTransform[axis].xyz))) < 0.0f) {
+                return matchResult;
+            }
+        }
+
         matchResult.valid = true;
         return matchResult;
     }
@@ -367,7 +403,13 @@ namespace RT64 {
         };
 
         matchScenes(perspectiveScenes, prevFrame.perspectiveScenes);
-        matchScenes(orthographicScenes, prevFrame.orthographicScenes);
+        // PSR: 2D (orthographic) scenes are Stadium's menus, HUD and text. They gain
+        // little from in-between frames and glitched with them, so they're drawn as
+        // the game drew them. PSR_INTERP_2D=1 blends them again.
+        static const bool s_interp2D = (std::getenv("PSR_INTERP_2D") != nullptr) && (std::getenv("PSR_INTERP_2D")[0] == '1');
+        if (s_interp2D) {
+            matchScenes(orthographicScenes, prevFrame.orthographicScenes);
+        }
 
         if (!workloadsModified.empty()) {
             thread_local std::vector<BufferUploader::Upload> uploads;

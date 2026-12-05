@@ -1774,11 +1774,11 @@ namespace RT64 {
                                     static std::mutex s_triLogMutex;
                                     static std::set<std::string> s_triSeen;
                                     char line[256];
-                                    std::snprintf(line, sizeof(line), "[tri] %s scissor %d,%d..%d,%d fbscissor %d..%d tris %u wide %d origin %u alpha %d",
+                                    std::snprintf(line, sizeof(line), "[tri] %s scissor %d,%d..%d,%d fbscissor %d..%d tris %u wide %d origin %u alpha %d tiles %u",
                                         (proj.type == Projection::Type::Perspective) ? "persp" : "ortho",
                                         int(call.callDesc.scissorRect.ulx), int(call.callDesc.scissorRect.uly), int(call.callDesc.scissorRect.lrx), int(call.callDesc.scissorRect.lry),
                                         int(fbPair.scissorRect.ulx), int(fbPair.scissorRect.lrx), unsigned(std::min(call.callDesc.triangleCount, 64U)),
-                                        int(useWideViewport), unsigned(viewportOrigin), int(alphaBlend));
+                                        int(useWideViewport), unsigned(viewportOrigin), int(alphaBlend), unsigned(call.callDesc.tileCount));
                                     std::lock_guard<std::mutex> lock(s_triLogMutex);
                                     if ((s_triSeen.size() < 5000) && s_triSeen.insert(line).second) {
                                         std::fprintf(stderr, "%s\n", line);
@@ -1794,8 +1794,10 @@ namespace RT64 {
                                 // most 2 triangles drawn with the full-screen scissor on the main
                                 // screen is widened back by the aspect ratio, so it fills the width.
                                 const bool fullScissorCall = (call.callDesc.scissorRect.ulx <= fbPair.scissorRect.ulx) && (call.callDesc.scissorRect.lrx >= fbPair.scissorRect.lrx);
+                                // Plain colour only (no texture), so textured 2D quads such as
+                                // the end-of-battle graphic keep their shape.
                                 const bool screenFadeQuad = (proj.type == Projection::Type::Orthographic) && alphaBlend && fullScissorCall &&
-                                    (call.callDesc.triangleCount <= 2) && (p.fbWidth == 320) && (aspectRatioScale > 1.0f);
+                                    (call.callDesc.triangleCount <= 2) && (call.callDesc.tileCount == 0) && (p.fbWidth == 320) && (aspectRatioScale > 1.0f);
                                 if (screenFadeQuad) {
                                     const float wideWidth = triangles.viewport.width * aspectRatioScale;
                                     triangles.viewport.x -= (wideWidth - triangles.viewport.width) / 2.0f;
@@ -1843,7 +1845,10 @@ namespace RT64 {
                             // slide in from the edges, so they start at the wide screen's edge and
                             // then jump. (Requiring untextured rects broke other rects: reverted.)
                             const bool wipeBand = ((fixedRect.lry - fixedRect.uly) == 96) && ((fixedRect.uly % 96) == 0);
-                            const bool nearlyFullWidth = (fixedRect.lrx - fixedRect.ulx) * 10 >= (fbPair.scissorRect.lrx - fbPair.scissorRect.ulx) * 9;
+                            // Plain-colour only (no texture): the fades are; the end-of-battle
+                            // graphic is a picture nearly as wide, and stretched with them.
+                            const bool nearlyFullWidth = ((fixedRect.lrx - fixedRect.ulx) * 10 >= (fbPair.scissorRect.lrx - fbPair.scissorRect.ulx) * 9) &&
+                                (call.callDesc.tileCount == 0);
                             const bool screenEdgeRect = regularOrigins && fullWidthScreen && ((reachesEdge && wipeBand) || nearlyFullWidth);
                             // The wipe's final black screen is a 20x15 grid of 16x16 rects; the inner
                             // ones reach no edge, so grid-aligned 16x16 rects count as well.
