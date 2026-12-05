@@ -292,7 +292,15 @@ namespace RT64 {
 #else
         const RenderFormat swapChainFormat = RenderFormat::B8G8R8A8_UNORM;
 #endif
-        swapChain = presentGraphicsWorker->commandQueue->createSwapChain(appWindow->windowHandle, bufferCount, swapChainFormat);
+        OffscreenSwapChain *offscreenSwapChain = nullptr;
+        if (GetOffscreenOutput().callback != nullptr) {
+            auto offscreen = std::make_unique<OffscreenSwapChain>(device.get(), appWindow->windowHandle, swapChainFormat, GetOffscreenOutput());
+            offscreenSwapChain = offscreen.get();
+            swapChain = std::move(offscreen);
+        }
+        else {
+            swapChain = presentGraphicsWorker->commandQueue->createSwapChain(appWindow->windowHandle, bufferCount, swapChainFormat);
+        }
 
         // Before configuring multisampling, make sure the device actually supports it for the formats we'll use. If it doesn't, turn off antialiasing in the configuration.
         const RenderSampleCounts colorSampleCounts = device->getSampleCountsSupported(RenderTarget::colorBufferFormat(usesHDR));
@@ -378,6 +386,7 @@ namespace RT64 {
         presentExt.appWindow = appWindow.get();
         presentExt.device = device.get();
         presentExt.swapChain = swapChain.get();
+        presentExt.offscreenSwapChain = offscreenSwapChain;
         presentExt.presentGraphicsWorker = presentGraphicsWorker.get();
         presentExt.workloadQueue = workloadQueue.get();
         presentExt.sharedResources = sharedQueueResources.get();

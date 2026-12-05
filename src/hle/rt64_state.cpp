@@ -1948,6 +1948,7 @@ namespace RT64 {
         if (fromEarlyPresent || viDifferent || fbChangesMade || screenChangesMade) {
             // Push a new renderer event to the timeline for presenting this VI.
             present.screenVI = newVI;
+            present.screenTime = std::chrono::steady_clock::now();
             advancePresent(present, false);
             ext.presentQueue->advanceToNextPresent();
 

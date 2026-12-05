@@ -490,6 +490,7 @@ set (SOURCES
 
     "${PROJECT_SOURCE_DIR}/src/shared/rt64_hlsl_json.cpp"
 
+    "${PROJECT_SOURCE_DIR}/src/render/rt64_offscreen_swap_chain.cpp"
     "${PROJECT_SOURCE_DIR}/src/rhi/rt64_render_hooks.cpp"
     "${PROJECT_SOURCE_DIR}/src/vulkan/rt64_vulkan.cpp"
 

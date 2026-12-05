@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <chrono>
+
 #include "gui/rt64_debugger_inspector.h"
 
 #include "rt64_framebuffer_manager.h"
@@ -23,5 +25,6 @@ namespace RT64 {
         bool paused = false;
         uint64_t presentId = 0;
         uint64_t workloadId = 0;
+        std::chrono::steady_clock::time_point screenTime;
     };
 };

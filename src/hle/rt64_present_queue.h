@@ -6,6 +6,7 @@
 
 #include "common/rt64_profiling_timer.h"
 #include "gui/rt64_inspector.h"
+#include "render/rt64_offscreen_swap_chain.h"
 #include "render/rt64_vi_renderer.h"
 
 #include "rt64_application_window.h"
@@ -22,6 +23,7 @@ namespace RT64 {
             ApplicationWindow *appWindow = nullptr;
             RenderDevice *device = nullptr;
             RenderSwapChain *swapChain = nullptr;
+            OffscreenSwapChain *offscreenSwapChain = nullptr; // Same object as swapChain when drawing offscreen.
             RenderWorker *presentGraphicsWorker = nullptr;
             WorkloadQueue *workloadQueue = nullptr;
             SharedQueueResources *sharedResources = nullptr;

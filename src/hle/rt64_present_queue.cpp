@@ -346,6 +346,11 @@ namespace RT64 {
                 RenderTexture *swapChainTexture = ext.swapChain->getTexture(swapChainIndex);
                 RenderFramebuffer *swapChainFramebuffer = swapChainFramebuffers[swapChainIndex].get();
                 RenderCommandList *commandList = ext.presentGraphicsWorker->commandList.get();
+                if (ext.offscreenSwapChain != nullptr) {
+                    ext.offscreenSwapChain->frame.screenTime = present.screenTime;
+                    ext.offscreenSwapChain->frame.drawTime = std::chrono::steady_clock::now();
+                }
+
                 commandList->begin();
                 commandList->barriers(RenderBarrierStage::GRAPHICS, RenderTextureBarrier(swapChainTexture, RenderTextureLayout::COLOR_WRITE));
                 
@@ -390,7 +395,14 @@ namespace RT64 {
                     drawHook(commandList, swapChainFramebuffer);
                 }
 
-                {
+                if (ext.offscreenSwapChain != nullptr) {
+                    // No display takes part, so there is nothing to synchronize with but the copy itself.
+                    ext.offscreenSwapChain->copyToMemory(commandList);
+                    commandList->end();
+                    ext.presentGraphicsWorker->execute();
+                    ext.presentGraphicsWorker->wait();
+                }
+                else {
                     const std::scoped_lock lock(inspectorMutex);
                     if (inspector != nullptr) {
                         inspector->draw(commandList);
@@ -564,6 +576,7 @@ namespace RT64 {
                 }
 
                 if (skipPresent) {
+                    offscreenSkippedFrames++;
                     skipInterpolation();
                     notifyPresentId(present);
                 }
@@ -583,6 +596,10 @@ namespace RT64 {
 
                 processCursor = -1;
             }
+        }
+
+        if (ext.offscreenSwapChain != nullptr) {
+            return;
         }
 
         // Transition the active swap chain render target out of the present state to avoid live references to the resource.
