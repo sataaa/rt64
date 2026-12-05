@@ -1723,9 +1723,11 @@ namespace RT64 {
                         }();
                         const bool perspective = s_noConservativePerspective && (proj.type == Projection::Type::Perspective);
                         const bool noConservative = isRect || alphaBlend || perspective;
-                        RasterShader *gpuShader = (p.ubershadersOnly || noConservative) ? nullptr : p.rasterShaderCache->getGPUShader(call.shaderDesc);
+                        // PSR: specialised shaders have a non-conservative pipeline too, so
+                        // these draws no longer need the (slow) ubershader.
+                        RasterShader *gpuShader = p.ubershadersOnly ? nullptr : p.rasterShaderCache->getGPUShader(call.shaderDesc);
                         if (gpuShader != nullptr) {
-                            triangles.pipeline = gpuShader->pipeline.get();
+                            triangles.pipeline = noConservative ? gpuShader->pipelineNoConservative.get() : gpuShader->pipeline.get();
                         }
                         else {
                             triangles.pipeline = rasterShaderUber->getPipeline(

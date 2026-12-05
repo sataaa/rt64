@@ -73,6 +73,10 @@ namespace RT64 {
         ShaderDescription desc;
         RenderDevice *device;
         std::unique_ptr<RenderPipeline> pipeline;
+        // PSR: the same shader without conservative raster, for the draws that
+        // must not use it (rects, alpha blending, 3D models). Before this they
+        // fell back to the ubershader, which is very slow on mobile GPUs.
+        std::unique_ptr<RenderPipeline> pipelineNoConservative;
 
         RasterShader(RenderDevice *device, const ShaderDescription &desc, const RenderPipelineLayout *pipelineLayout, RenderShaderFormat shaderFormat, const RenderMultisampling &multisampling, 
             const ShaderCompiler *shaderCompiler, const OptimizerCacheSPIRV *optimizerCacheSPIRV);

@@ -237,6 +237,8 @@ namespace RT64 {
 #endif
         creation.multisampling = multisampling;
         pipeline = createPipeline(creation);
+        creation.conservativeRaster = false;
+        pipelineNoConservative = createPipeline(creation);
     }
 
     RasterShader::~RasterShader() { }
