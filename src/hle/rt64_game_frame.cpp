@@ -221,6 +221,15 @@ namespace RT64 {
     TransformMatchResult computeTransformMatch(const hlslpp::float4x4 &curTransform, const hlslpp::float4x4 &curViewProj, const hlslpp::float4x4 &prevTransform, const hlslpp::float4x4 &prevViewProj, const RigidBody *prevRigidBody) {
         TransformMatchResult matchResult;
 
+        // PSR: PSR_INTERP_MODELS=0 blends only the camera: models are drawn as the
+        // game posed them (30 fps animation) while pans stay at 60 fps. Snapping some
+        // parts of a model and blending others split models (Slowbro, Dragonite seen
+        // through after a knockback); not blending models at all can't split them.
+        static const bool s_noModelInterp = (std::getenv("PSR_INTERP_MODELS") != nullptr) && (std::getenv("PSR_INTERP_MODELS")[0] == '0');
+        if (s_noModelInterp) {
+            return matchResult;
+        }
+
         // Do not accept a match between these transforms if the determinant is different, which indicates they're mirrored from each other.
         const float m0det = hlslpp::determinant(extract3x3(prevTransform));
         const float m1det = hlslpp::determinant(extract3x3(curTransform));
