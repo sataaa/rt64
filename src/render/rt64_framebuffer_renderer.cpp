@@ -1740,7 +1740,10 @@ namespace RT64 {
                             bool useWideViewport = false;
                             if (proj.type == Projection::Type::Perspective) {
                                 // The call's scissor spans the whole width of the framebuffer pair scissor. The viewport must not be using an extended origin.
-                                useWideViewport = (viewportOrigin == G_EX_ORIGIN_NONE) && (call.callDesc.scissorRect.ulx <= fbPair.scissorRect.ulx) && (call.callDesc.scissorRect.lrx <= fbPair.scissorRect.lrx);
+                                // (lrx >= like the projection processor's coversWholeWidth; with <= a
+                                // narrow scissor at the left edge got the wide viewport but an
+                                // unstretched projection, so small 3D panels drew stretched.)
+                                useWideViewport = (viewportOrigin == G_EX_ORIGIN_NONE) && (call.callDesc.scissorRect.ulx <= fbPair.scissorRect.ulx) && (call.callDesc.scissorRect.lrx >= fbPair.scissorRect.lrx);
                             }
                             else {
                                 // Always use the wide viewport with orthographic projections.
